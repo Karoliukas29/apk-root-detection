@@ -8,24 +8,6 @@ Works on **obfuscated apps**. R8/ProGuard rename class and method names, but str
 
 ---
 
-## What it detects
-
-| Mechanism | Examples | Why it survives obfuscation |
-|---|---|---|
-| **Root detection libraries** | RootBeer, libsu, libsuperuser | Library package paths are fixed strings |
-| **Play Integrity API** | `MEETS_DEVICE_INTEGRITY`, `IntegrityManager` | Google Play library — names are fixed |
-| **SafetyNet Attestation** | `SafetyNetApi`, `ctsProfileMatch`, `basicIntegrity` | GMS library strings — fixed |
-| **Samsung Knox** | `EnterpriseDeviceManager`, Knox package paths | Samsung API names — fixed |
-| **Magisk / KernelSU / APatch** | `/data/adb/magisk`, `com.topjohnwu.magisk` | Filesystem paths are runtime values |
-| **su binary checks** | `/system/bin/su`, `/sbin/su`, `/system/xbin/su` | Passed to `File.exists()` at runtime |
-| **Root app packages** | SuperSU, KingRoot, LuckyPatcher, KingoRoot | PackageManager queries use literal strings |
-| **BusyBox** | `/system/xbin/busybox`, `busybox` binary | Filesystem path strings |
-| **Build property checks** | `test-keys`, `ro.debuggable`, `userdebug` | Compared at runtime against literal strings |
-| **Hook framework detection** | Xposed, LSPosed, Frida, `gum-js-loop` | Thread and library names are constants |
-| **Native root checks** | Root strings inside `.so` libraries | Extracted from native binary string table |
-
----
-
 ## Where it fits in your workflow
 
 ```
