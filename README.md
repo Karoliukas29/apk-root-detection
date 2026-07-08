@@ -1,123 +1,22 @@
 # apk-root-detection
 
-Static pre-analysis tool that finds root and integrity detection mechanisms in Android APKs before you start dynamic testing.
+Scans an Android APK for root and integrity detection before you start dynamic testing. Tells you what's blocking you and how to bypass it.
 
-Answers the question **"what do I need to bypass before I can attach Frida?"** — so you walk into dynamic analysis prepared instead of discovering protections after your session is already broken.
-
-Works on **obfuscated apps**. R8/ProGuard rename class and method names, but string constants (file paths, package names, API class names) survive because they are runtime values passed to `File.exists()`, `PackageManager.getPackageInfo()`, and similar APIs.
-
----
-
-## Where it fits in your workflow
-
-```
-apk-root-detection.py        →   set up bypasses   →   attach Frida / Objection   →   dynamic analysis
-```
-
-Without it you attach Frida, the app crashes, and you spend time guessing what blocked it. With it you know upfront — Play Integrity needs a different bypass than RootBeer, and Knox means you need a physical uncertified Samsung device.
-
----
-
-## Installation
-
-No dependencies beyond the Python standard library.
-
-```bash
-git clone https://github.com/Karoliukas29/apk-root-detection.git
-cd apk-root-detection
-chmod +x apk-root-detection.py
-```
-
-Requires Python 3.10+.
-
----
+Works on obfuscated apps — R8 renames classes and methods but can't rename string constants like `/system/bin/su` or `com.topjohnwu.magisk` since those are runtime values.
 
 ## Usage
 
 ```bash
-# Basic scan — shows mechanisms found + bypass hints
 python3 apk-root-detection.py target.apk
-
-# Show all matched indicator strings (not just first 3)
 python3 apk-root-detection.py target.apk --verbose
-
-# JSON output for scripting / CI pipelines
 python3 apk-root-detection.py target.apk --json
 ```
 
----
+## Requirements
 
-## Example output
+Python 3.10+, no external dependencies.
 
-```
-================================================================
-  Root & Integrity Detection Analysis
-  Target : app-debug.apk
-  Scanned: 15 DEX file(s), 0 native lib(s)
-================================================================
+## Related
 
-  Bypass difficulty : HIGH
-  Play Integrity MEETS_DEVICE_INTEGRITY needs Play Integrity Fix module + fingerprint spoofing.
-
-  Mechanisms found (2):
-
-  ✅ [CONFIRMED] Play Integrity API  [api]
-     Google Play Integrity API — SafetyNet's replacement. Returns three verdicts:
-     MEETS_BASIC_INTEGRITY (software check), MEETS_DEVICE_INTEGRITY (hardware-backed),
-     MEETS_STRONG_INTEGRITY (full hardware attestation).
-     Indicators:
-       • 'IntegrityTokenRequest{nonce='
-       • 'Lcom/google/android/play/core/integrity/IntegrityManager;'
-       • 'OnRequestIntegrityTokenCallback'
-     Bypass:
-       → MEETS_BASIC_INTEGRITY: Magisk DenyList + Shamiko module hides root from the process.
-       → MEETS_DEVICE_INTEGRITY: requires Play Integrity Fix (PIF) Magisk module +
-         spoofed device fingerprint of a certified device.
-       → Tool: https://github.com/chiteroman/PlayIntegrityFix
-
-  🟢 [HIGH] Build Property / Test-Keys Check  [build]
-     App reads android.os.Build fields to detect modified/engineering builds.
-     Indicators:
-       • 'Test-keys aren't accepted on this build.'
-       • 'userdebug'
-     Bypass:
-       → Java.use('android.os.Build').TAGS.value = 'release-keys';
-       → Java.use('android.os.Build').TYPE.value = 'user';
-       → Magisk module 'MagiskHide Props Config' spoofs build.prop system-wide.
-
-================================================================
-```
-
----
-
-## Bypass difficulty levels
-
-| Level | Meaning |
-|---|---|
-| `NONE` | No root detection found |
-| `LOW-MEDIUM` | Basic checks — Objection auto-bypass usually works |
-| `MEDIUM` | Multiple Java checks — Magisk DenyList + Objection |
-| `MEDIUM-HIGH` | SafetyNet or native checks — needs specific Magisk modules |
-| `HIGH` | Play Integrity MEETS_DEVICE_INTEGRITY — needs PIF module + fingerprint spoof |
-| `VERY HIGH` | Play Integrity MEETS_STRONG_INTEGRITY or Knox — requires genuine certified hardware |
-
----
-
-## How it works
-
-The script opens the APK as a ZIP, parses the string table from every DEX file (`classes.dex` through `classes15.dex`), and extracts printable strings from any native `.so` libraries. It then matches those strings against a database of known signatures — file paths, package names, API class names, and library identifiers.
-
-Because it targets **string constants** rather than class or method names, it works on R8/ProGuard obfuscated apps. String encryption (DexGuard) would hide these strings, but the obfuscation scanner ([apk-obfuscation](https://github.com/Karoliukas29/apk-secret-scanner)) detects that case.
-
----
-
-## Related tools
-
-- [apk-secret-scanner](https://github.com/Karoliukas29/apk-secret-scanner) — scan APKs for hardcoded API keys and secrets
-- [quick-apk-analysis](https://github.com/Karoliukas29/quick_apk_analysis) — full static audit with MobSF, manifest analysis, and secret scanning
-
----
-
-## License
-
-MIT
+- [apk-secret-scanner](https://github.com/Karoliukas29/apk-secret-scanner) — find hardcoded API keys and secrets
+- [quick-apk-analysis](https://github.com/Karoliukas29/quick_apk_analysis) — full static audit with MobSF and manifest analysis
